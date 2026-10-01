@@ -1236,10 +1236,82 @@ def compute_sigma_FG(gear: GearGeometry) -> tuple[float, float, float]:
                 * Y_X * gear.Y_NT * Y_M)
     return sigma_FG, Y_RrelT, Y_X
 
+def inv_inversa(involute_val: float, tol: float = 1e-8, max_iter: int = 100) -> float:
+    """Encontra o ângulo (radianos) a partir da evolvente via Newton-Raphson."""
+    alpha = (3.0 * involute_val) ** (1.0 / 3.0)
+    
+    for _ in range(max_iter):
+        f = math.tan(alpha) - alpha - involute_val
+        df = math.tan(alpha) ** 2
+        if df == 0:
+            break
+        delta = f / df
+        alpha -= delta
+        if abs(delta) < tol:
+            break
+            
+    return alpha
+
+def calcular_folga_nominal(engrenagem1: dict, engrenagem2: dict, par_dados: dict) -> dict:
+    """
+    Calcula a folga de operação extraindo os dados diretamente da estrutura de dicionário.
+    Assume que 'mn', 'alpha_n' e 'beta' podem ser lidos da engrenagem 1 ou do par.
+    """
+    z1 = engrenagem1['z']
+    z2 = engrenagem2['z']
+    x1 = engrenagem1['x']
+    x2 = engrenagem2['x']
+    
+    mn = engrenagem1['mn']
+    alfa_n = math.radians(engrenagem1['alpha_n'])
+    beta = math.radians(engrenagem1['beta'])
+    
+    aw = par_dados['aw']
+    
+    mt = mn / math.cos(beta)
+    alfa_t = math.atan(math.tan(alfa_n) / math.cos(beta))
+    beta_b = math.asin(math.sin(beta) * math.cos(alfa_n))
+    
+    ad = (z1 + z2) * mt / 2.0
+    cos_alfa_wt = (ad / aw) * math.cos(alfa_t)
+    
+    if cos_alfa_wt > 1.0:
+        raise ValueError(f"Distância entre eixos aw={aw} impossível para a engrenagem calculada.")
+        
+    alfa_wt = math.acos(cos_alfa_wt)
+    
+    # Ângulo de pressão de folga zero (alfa_wt_0)
+    inv_alfa_t = _inv(alfa_t)
+    inv_alfa_wt0 = inv_alfa_t + 2.0 * math.tan(alfa_n) * ((x1 + x2) / (z1 + z2))
+    alfa_wt0 = inv_inversa(inv_alfa_wt0)
+    
+    # Cálculo Final das Folgas (Backlash)
+    inv_alfa_wt = _inv(alfa_wt)
+    j_tw = 2.0 * aw * (inv_alfa_wt - inv_alfa_wt0)
+    j_nw = j_tw * math.cos(alfa_wt) * math.cos(beta_b)
+    j_rw = j_tw / (2.0 * math.tan(alfa_wt))
+
+    return {
+        "j_tw": round(j_tw, 4),
+        "j_nw": round(j_nw, 4),
+        "j_rw": round(j_rw, 4)
+    }
+
 
 def executar_calculos(dict_gear1, dict_gear2, dict_system, distancia_entre_centros, verbose=True):
     gear1 = GearGeometry(**dict_gear1)
     gear2 = GearGeometry(**dict_gear2)
+    folga_nominal = calcular_folga_nominal(
+        {
+            "z": gear1.z,
+            "x": gear1.x,
+            "mn": gear1.mn,
+            "alpha_n": gear1.angulo_pressao_graus,
+            "beta": gear1.angulo_helice_graus,
+        },
+        {"z": gear2.z, "x": gear2.x},
+        {"aw": distancia_entre_centros},
+    )
     dict_system = dict(dict_system)
     padroes_sistema = {
         "viscosidade_40": 220.0,
@@ -1433,6 +1505,11 @@ def executar_calculos(dict_gear1, dict_gear2, dict_system, distancia_entre_centr
     
     if verbose:
         mn = gear1.mn
+
+        print("\n--- FOLGA NOMINAL DE OPERACAO ---")
+        print(f"  Folga tangencial (j_tw) = {folga_nominal['j_tw']:.4f} mm")
+        print(f"  Folga normal (j_nw) = {folga_nominal['j_nw']:.4f} mm")
+        print(f"  Folga radial (j_rw) = {folga_nominal['j_rw']:.4f} mm")
         
         # --- Cálculos ISO 6336-5 ---
         if mn <= 10.0:
