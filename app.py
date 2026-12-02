@@ -231,11 +231,11 @@ def formulario_engrenagem(prefixo: str, padrao: dict, sufixo_key: str) -> dict:
     )
     deslocamento = cr4.number_input(
         "Deslocamento s (mm)", value=float(padrao.get("deslocamento", 0.0)), format="%.3f", key=f"{prefixo}_desl_{sufixo_key}",
-        help="**[OPCIONAL]** Distância entre o centro do entre mancais e o pinhão. Se não for informado, usa 50,0mm por padrão.",
+        help="**[OPCIONAL]** Distância entre o centro do entre mancais e o pinhão (ver imagem abaixo). Se não for informado, usa 50,0mm por padrão.",
     )
     k_linha = cr5.number_input(
         "Fator K_linha", value=float(padrao.get("K_linha", 0.0)), format="%.2f", key=f"{prefixo}_kl_{sufixo_key}",
-        help="**[OPCIONAL]** Fator de montagem da engrenagem. Se omitido, usa -1 por padrão.",
+        help="**[OPCIONAL]** Fator de montagem da engrenagem (ver imagem abaixo). Se omitido, usa -1 por padrão.",
     )
     corr_helice = cr6.selectbox(
         "Correção de Hélice",
@@ -587,3 +587,9 @@ else:
 
         except Exception as erro:
             st.error(f"Erro ao processar a curva de torque: {erro}")
+
+st.markdown("---")
+st.markdown(
+    "<div style='text-align: center; color: gray;'>Desenvolvido por Estêvão Lusardo</div>",
+    unsafe_allow_html=True,
+)
